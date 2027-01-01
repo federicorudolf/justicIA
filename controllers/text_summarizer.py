@@ -20,7 +20,7 @@ def get_title(text):
 
   # Extract the title if the pattern matches
   if match:
-    title = match.group(1).strip()
+    title = match.group(1).replace('*', '').strip()
     print("Título de la sentencia:", title)
     return title
   else:
@@ -33,7 +33,7 @@ def summarize_text(text):
         {
           "role": "user",
           "content": f"""
-          Sos un abogado especialista en justicia federal. Necesito que analices la siguiente sentencia de la Corte Superema de Justicia de la Nación, me la resumas en no más de 100 palabras y me digas que fue lo que se resolvió.
+          Sos un abogado especialista en justicia federal. Necesito que analices la siguiente sentencia de la Corte Superema de Justicia de la Nación, me la resumas en no más de 100 palabras y me digas que fue lo que se resolvió. No incluyas el conteo de palabras.
           Además quiero que lo devuelvas en un formato como el siguiente:
           *Nueva sentencia disponible: *
           

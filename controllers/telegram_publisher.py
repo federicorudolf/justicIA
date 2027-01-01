@@ -8,7 +8,7 @@ TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
 CHAT_ID = '@justicIA_arg'
 
 def send_telegram_message(message, url, id):
-  urlMessage = f"_Para viusualizar la sentencia {id} completa podes ir acá {url}_"
+  urlMessage = f"_Para visualizar la sentencia {id} completa podes ir acá {url}_"
   text = f"""
   {message}
 

@@ -22,6 +22,7 @@ def get_title(text):
   if match:
     title = match.group(1).strip()
     print("Título de la sentencia:", title)
+    return title
   else:
     print("Título de la sentencia not found")
 

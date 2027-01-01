@@ -23,7 +23,7 @@ buttonIds = load_data(DOWNLOAD_DIR)
 pdfUrls = [PDFS_BASE_URL + doc_id for doc_id, title in buttonIds]
 db = SQLAlchemy()
 home_directory = os.path.expanduser('~')
-sentencias_folder = os.path.join(home_directory, 'Desktop', 'Sentencias')
+sentencias_folder = os.getenv('SENTENCIAS_DIR') or os.path.join(home_directory, 'Desktop', 'Sentencias')
 setup_download_path(sentencias_folder)
 url_and_filenames = []
 filenames = []

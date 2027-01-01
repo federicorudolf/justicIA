@@ -21,8 +21,14 @@ def send_telegram_message(message, url, id):
     "text": text if url else message,
     "parse_mode": "Markdown"
   }
-  response = requests.post(url, json=payload)
-  return response.json()
+  try:
+    result = requests.post(url, json=payload).json()
+  except requests.RequestException as e:
+    # El mensaje original incluye la URL con el token
+    raise RuntimeError(f"No se pudo contactar a Telegram: {type(e).__name__}") from None
+  if not result.get('ok'):
+    raise RuntimeError(f"Telegram rechazó el mensaje: {result.get('description')}")
+  return result
 
 def format_text(text):
   escape_chars = r'\_*[]()~`>#+-=|{}.!'

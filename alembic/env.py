@@ -1,8 +1,11 @@
 from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 from alembic import context
-from justicIA.models.Sentence import Sentence
+from dotenv import load_dotenv
+from models.Sentence import Sentence
 import os
+
+load_dotenv()
 
 # This is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -18,9 +21,8 @@ if config.config_file_name is not None:
 target_metadata = Sentence.metadata
 
 def get_url():
-    # Get the correct section from alembic.ini based on the environment
-    environment = os.getenv('ENVIRONMENT', 'development')
-    return config.get_section_option(environment, "sqlalchemy.url")
+    # La misma base que usa app.py
+    return os.environ['DATABASE_URL']
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -33,7 +35,7 @@ def run_migrations_offline() -> None:
     Calls to context.execute() here emit the given string to the
     script output.
     """
-    url = get_url()  # Get the correct URL based on the environment
+    url = get_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -50,12 +52,7 @@ def run_migrations_online() -> None:
     In this scenario we need to create an Engine
     and associate a connection with the context.
     """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        url=get_url(),  # Use the correct URL for the environment
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    connectable = create_engine(get_url(), poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
         context.configure(

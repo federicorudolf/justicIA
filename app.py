@@ -1,11 +1,13 @@
 import os
 import sys
 import time
+from alembic import command
+from alembic.config import Config
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from flask_sqlalchemy import SQLAlchemy
-from models.Sentence import Sentence, Base
+from models.Sentence import Sentence
 from controllers.pdf_text_extractor import extract_text_from_file
 from controllers.text_summarizer import summarize_text, get_title
 from controllers.telegram_publisher import send_telegram_message
@@ -35,7 +37,11 @@ failed = []
 start_time = time.time()
 
 def init_db():
-  Base.metadata.create_all(bind=engine)
+  # Si la migración falla, la app corta acá, antes de publicar
+  base_dir = os.path.dirname(os.path.abspath(__file__))
+  config = Config(os.path.join(base_dir, 'alembic.ini'))
+  config.set_main_option('script_location', os.path.join(base_dir, 'alembic'))
+  command.upgrade(config, 'head')
 
 def add_sentence_to_db(sentence):
   session = SessionLocal()
@@ -85,7 +91,17 @@ else:
       print(f'Error procesando la sentencia {id}, se reintenta en la próxima corrida:', e)
       failed.append(id)
       continue
-    add_sentence_to_db(Sentence(url=url, id=id, sentence_title=title, pdf_url=path, full_text=text, summary_text=summary))
+    add_sentence_to_db(Sentence(
+      source='csjn',
+      external_id=id,
+      court='Corte Suprema de Justicia de la Nación',
+      jurisdiction='Federal',
+      url=url,
+      sentence_title=title,
+      pdf_url=path,
+      full_text=text,
+      summary_text=summary
+    ))
 
 end_time = time.time()
 execution_time = end_time - start_time

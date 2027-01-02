@@ -1,0 +1,729 @@
+{
+  "description": "Tareas para sumar tribunales a justicIA. passes pasa a true cuando se cumplen todos los criterios de acceptance.",
+  "reviewed_at": "2027-01-01",
+  "references": {
+    "causas": "https://www.justicia.ar/herramientas/consulta-publica-de-causas",
+    "sentencias": "https://www.justicia.ar/herramientas/sentencias"
+  },
+  "status_values": {
+    "lista": "se puede empezar cuando estén sus dependencias",
+    "requiere_permiso": "el sitio limita el acceso automatizado",
+    "por_relevar": "todavía no se revisó el sitio"
+  },
+  "features": [
+    {
+      "id": "base-fuentes",
+      "category": "base",
+      "priority": 1,
+      "title": "Separar las fuentes de app.py",
+      "description": "Cada tribunal pasa a ser un módulo que devuelve fallos nuevos con el mismo formato (fuente, id externo, tribunal, jurisdicción, fecha, carátula, url, pdf o texto). La CSJN se migra primero, sin cambiar lo que publica.",
+      "depends_on": [],
+      "acceptance": [
+        "Agregar una fuente no requiere tocar app.py",
+        "La CSJN publica lo mismo que antes",
+        "Si una fuente falla, las demás siguen"
+      ],
+      "passes": false
+    },
+    {
+      "id": "base-db",
+      "category": "base",
+      "priority": 1,
+      "title": "Identificar fallos por fuente e id externo",
+      "description": "Hoy sentences.id es el id numérico de la CSJN y es la clave primaria, así que dos tribunales pueden chocar. Agregar source, external_id, court, jurisdiction y decision_date, con índice único en (source, external_id).",
+      "depends_on": [
+        "base-fuentes"
+      ],
+      "acceptance": [
+        "Migración de Alembic que conserva las filas actuales como source=csjn",
+        "Dos fuentes pueden guardar el mismo id externo"
+      ],
+      "passes": false
+    },
+    {
+      "id": "base-duplicados",
+      "category": "base",
+      "priority": 1,
+      "title": "Detectar fallos nuevos por base de datos",
+      "description": "Hoy un fallo es nuevo si su PDF no está en ~/Desktop/Sentencias. Usar (source, external_id), porque hay fuentes sin PDF. El primer arranque de cada fuente marca lo existente como visto, sin publicarlo.",
+      "depends_on": [
+        "base-db"
+      ],
+      "acceptance": [
+        "Borrar la carpeta de PDFs no republica fallos",
+        "Una fuente nueva no publica su histórico"
+      ],
+      "passes": false
+    },
+    {
+      "id": "base-prompt",
+      "category": "base",
+      "priority": 1,
+      "title": "Adaptar el prompt a cada tribunal",
+      "description": "El prompt dice que todo fallo es de la Corte Suprema y que el modelo es especialista en justicia federal. Recibir tribunal, jurisdicción y fuero desde la fuente.",
+      "depends_on": [
+        "base-fuentes"
+      ],
+      "acceptance": [
+        "El resumen nombra el tribunal correcto",
+        "Se aclara cuando el resumen parte de un sumario y no del fallo completo"
+      ],
+      "passes": false
+    },
+    {
+      "id": "base-privacidad",
+      "category": "base",
+      "priority": 1,
+      "title": "Cuidar datos personales antes de publicar",
+      "description": "Los tribunales inferiores incluyen familia, menores, violencia de género y salud. Definir qué se excluye y cuándo se usan iniciales.",
+      "depends_on": [
+        "base-prompt"
+      ],
+      "acceptance": [
+        "Los casos de familia y menores no muestran nombres completos",
+        "Hay un test por cada regla"
+      ],
+      "passes": false
+    },
+    {
+      "id": "base-telegram",
+      "category": "base",
+      "priority": 2,
+      "title": "Etiquetar y limitar los posts por fuente",
+      "description": "Agregar jurisdicción y tribunal al mensaje, y un tope diario de posts por fuente.",
+      "depends_on": [
+        "base-duplicados"
+      ],
+      "acceptance": [
+        "Cada post muestra jurisdicción y tribunal",
+        "El tope se configura por fuente y lo que sobra queda para la corrida siguiente"
+      ],
+      "passes": false
+    },
+    {
+      "id": "pba-scba-destacadas",
+      "category": "fuente",
+      "priority": 1,
+      "title": "PBA: sentencias destacadas de la Suprema Corte",
+      "description": "Página HTML con resumen y PDF de cada fallo. Es la más parecida a la de la CSJN.",
+      "depends_on": [
+        "base-duplicados",
+        "base-prompt",
+        "base-privacidad"
+      ],
+      "acceptance": [
+        "Detecta fallos nuevos y baja sus PDFs",
+        "Soporta una novedad con varios PDFs"
+      ],
+      "jurisdiction": "Buenos Aires",
+      "source_url": "https://www.scba.gov.ar/novedades.asp?id=1&clase=2",
+      "case_lookup_url": "https://mev.scba.gov.ar/registro.asp",
+      "status": "lista",
+      "notes": "Carga desde la Mac. robots.txt la permite. Los PDFs salen de /includes/descarga.asp; no se probó la descarga.",
+      "passes": false
+    },
+    {
+      "id": "pba-inferiores-destacadas",
+      "category": "fuente",
+      "priority": 1,
+      "title": "PBA: sentencias destacadas de Cámaras y Casación",
+      "description": "Mismo formato que la página de la Suprema Corte, con fallos de Cámaras y del Tribunal de Casación Penal.",
+      "depends_on": [
+        "pba-scba-destacadas"
+      ],
+      "acceptance": [
+        "Reusa el parser de pba-scba-destacadas",
+        "Guarda el tribunal de cada fallo"
+      ],
+      "jurisdiction": "Buenos Aires",
+      "source_url": "https://www.scba.gov.ar/fallos.asp",
+      "status": "lista",
+      "notes": "Incluye casos de familia y penales: depende de base-privacidad.",
+      "passes": false
+    },
+    {
+      "id": "caba-tsj",
+      "category": "fuente",
+      "priority": 1,
+      "title": "CABA: últimas sentencias del Tribunal Superior",
+      "description": "Tabla HTML con fecha, carátula, tipo de recurso, resultado y link a cada sentencia.",
+      "depends_on": [
+        "base-duplicados",
+        "base-prompt",
+        "base-privacidad"
+      ],
+      "acceptance": [
+        "Detecta sentencias nuevas y baja el documento",
+        "Permite omitir trámites como quejas desistidas"
+      ],
+      "jurisdiction": "Ciudad Autónoma de Buenos Aires",
+      "source_url": "https://tsjbaires.gov.ar/servicios/jurisprudencia/ultimas-sentencias",
+      "case_lookup_url": "https://eje.juscaba.gob.ar/iol-ui/p/inicio",
+      "status": "lista",
+      "notes": "Carga desde la Mac, con fallos del 23/12/2026 y unas 500 filas. No se probó la descarga de documentos.",
+      "passes": false
+    },
+    {
+      "id": "saij-federal-nacional",
+      "category": "fuente",
+      "priority": 1,
+      "title": "SAIJ: cámaras y juzgados federales y nacionales",
+      "description": "SAIJ devuelve JSON en /busqueda y /view-document, con filtro por jurisdicción y fecha. Resumir a partir de los sumarios.",
+      "depends_on": [
+        "base-duplicados",
+        "base-prompt",
+        "base-privacidad"
+      ],
+      "acceptance": [
+        "Trae fallos nuevos según la fecha de carga, no la del fallo",
+        "Omite los de la CSJN, que ya tienen fuente propia",
+        "Enlaza a la ficha de SAIJ"
+      ],
+      "jurisdiction": "Federal y Nacional",
+      "source_url": "https://www.saij.gob.ar/busqueda",
+      "case_lookup_url": "https://scw.pjn.gov.ar/scw/home.seam",
+      "status": "lista",
+      "notes": "Es una selección, no el total: 132 fallos federales y 72 nacionales con fecha de septiembre de 2026. En los casos vistos se cargan entre días y un mes después. robots.txt prohíbe /descarga-archivo, la ruta que el sitio usa para sus archivos, así que no se baja el PDF.",
+      "passes": false
+    },
+    {
+      "id": "saij-provincias",
+      "category": "fuente",
+      "priority": 2,
+      "title": "SAIJ: todas las provincias",
+      "description": "Reusar la fuente anterior con jurisdicción Local. Da una primera cobertura provincial sin un scraper por provincia.",
+      "depends_on": [
+        "saij-federal-nacional"
+      ],
+      "acceptance": [
+        "Se eligen provincias por configuración",
+        "No repite fallos que ya trae una fuente directa"
+      ],
+      "jurisdiction": "Provincias y CABA",
+      "source_url": "https://www.saij.gob.ar/busqueda",
+      "status": "lista",
+      "notes": "108 fallos locales con fecha de septiembre de 2026, de los cuales 7 son de PBA y 4 de CABA.",
+      "passes": false
+    },
+    {
+      "id": "pba-listado-completo",
+      "category": "fuente",
+      "priority": 3,
+      "title": "PBA: listado completo de sentencias",
+      "description": "Buscadores por organismo y fecha de la Suprema Corte, Cámaras y Casación, y primera instancia. El volumen exige filtrar qué se publica.",
+      "depends_on": [
+        "pba-inferiores-destacadas"
+      ],
+      "acceptance": [
+        "Hay respuesta de la SCBA sobre el uso automatizado, o se descarta la tarea",
+        "Hay un criterio de selección antes de resumir",
+        "No se saltea el reCAPTCHA"
+      ],
+      "jurisdiction": "Buenos Aires",
+      "source_url": "https://sentencias-camara.scba.gov.ar",
+      "other_urls": [
+        "https://sentencias-corte.scba.gov.ar",
+        "https://sentencias.scba.gov.ar"
+      ],
+      "status": "requiere_permiso",
+      "notes": "En el buscador de Cámaras, la descarga del PDF pide reCAPTCHA; la búsqueda y la vista del texto no lo envían, según el código de la página. Los otros dos no se revisaron.",
+      "passes": false
+    },
+    {
+      "id": "caba-juristeca",
+      "category": "fuente",
+      "priority": 3,
+      "title": "CABA: Cámaras, vía Juristeca",
+      "description": "Buscador con filtros por fuero, sala y fecha.",
+      "depends_on": [
+        "caba-tsj"
+      ],
+      "acceptance": [
+        "Hay permiso de Juristeca, o se usa solo SAIJ para estas Cámaras"
+      ],
+      "jurisdiction": "Ciudad Autónoma de Buenos Aires",
+      "source_url": "https://juristeca.jusbaires.gob.ar/busqueda-avanzada-de-jurisprudencia/",
+      "status": "requiere_permiso",
+      "notes": "robots.txt prohíbe /fallos/ y /busqueda-avanzada-de-jurisprudencia/.",
+      "passes": false
+    },
+    {
+      "id": "federal-buscador-csjn",
+      "category": "fuente",
+      "priority": 3,
+      "title": "Federal y nacional: buscador oficial de sentencias",
+      "description": "Reemplazó al CIJ y publica fallos de cámaras federales y nacionales. Sería más completo que SAIJ.",
+      "depends_on": [
+        "saij-federal-nacional"
+      ],
+      "acceptance": [
+        "Hay permiso de la Corte, o se usa solo SAIJ"
+      ],
+      "jurisdiction": "Federal y Nacional",
+      "source_url": "https://www.csjn.gov.ar/tribunales-federales-nacionales/inicio.html",
+      "status": "requiere_permiso",
+      "notes": "robots.txt prohíbe la página de inicio y las carpetas de fallos.",
+      "passes": false
+    },
+    {
+      "id": "provincia-catamarca",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Catamarca: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Catamarca",
+      "source_url": "http://200.61.223.41/app/juris/index.php?r=sentencia/admin",
+      "case_lookup_url": "https://pcj.juscatamarca.gob.ar/iol-ui/p/inicio",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-chaco",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Chaco: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Chaco",
+      "source_url": "https://www.justiciachaco.gov.ar/busquedas/Busqueda_Jurisprudencia/buscador/",
+      "case_lookup_url": "https://consultatramites.chaco.gob.ar/instrumentos-legales",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-chubut",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Chubut: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Chubut",
+      "source_url": "https://apps1cloud.juschubut.gov.ar/eureka",
+      "case_lookup_url": "https://serconex.juschubut.gov.ar/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-cordoba",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Córdoba: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Córdoba",
+      "source_url": "https://www.justiciacordoba.gob.ar/JusticiaCordoba/TSJ/boletin_judicial",
+      "case_lookup_url": "https://www.justiciacordoba.gob.ar/justiciacordoba/servicios/ConsultaJuicios.aspx",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-corrientes",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Corrientes: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Corrientes",
+      "source_url": "https://www.juscorrientes.gov.ar/jurisprudencia/",
+      "case_lookup_url": "https://forumna.juscorrientes.gov.ar/com.forumna.login",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-entre-rios",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Entre Ríos: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Entre Ríos",
+      "source_url": "https://www.jusentrerios.gov.ar/jurisprudencia/",
+      "case_lookup_url": "https://mesavirtualpublica.jusentrerios.gov.ar/expedientes",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-formosa",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Formosa: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Formosa",
+      "source_url": "https://www.jusformosa.gob.ar/decisiones-judiciales/jurisprudencia",
+      "case_lookup_url": "https://ejusticia.jusformosa.gob.ar/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-jujuy",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Jujuy: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Jujuy",
+      "source_url": "https://jurisprudencia.justiciajujuy.gov.ar/public/buscador?index=0",
+      "case_lookup_url": "https://sigj.justiciajujuy.gov.ar/mentradas/index.php/consulta_web/index",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-la-pampa",
+      "category": "fuente",
+      "priority": 4,
+      "title": "La Pampa: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "La Pampa",
+      "source_url": null,
+      "case_lookup_url": "https://civil.justicialapampa.gob.ar/Autenticacion.aspx?ReturnUrl=%2f",
+      "status": "por_relevar",
+      "notes": "justicia.ar no lista un sitio de sentencias para esta provincia; buscarlo o quedarse con SAIJ.",
+      "passes": false
+    },
+    {
+      "id": "provincia-la-rioja",
+      "category": "fuente",
+      "priority": 4,
+      "title": "La Rioja: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "La Rioja",
+      "source_url": "https://tesauro.justicialarioja.gob.ar/tb_exped_list.php",
+      "case_lookup_url": "https://jusjoaquin.gob.ar/requerimientos",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-mendoza",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Mendoza: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Mendoza",
+      "source_url": "https://jusmendoza.gob.ar/biblioteca-judicial/jurisprudencia/",
+      "case_lookup_url": "https://iol.jus.mendoza.gov.ar/iol-ui/p/inicio",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-misiones",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Misiones: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Misiones",
+      "source_url": null,
+      "case_lookup_url": "https://www.jusmisiones.gov.ar/consultas_online/forms/expedientes/listado.php",
+      "status": "por_relevar",
+      "notes": "justicia.ar no lista un sitio de sentencias para esta provincia; buscarlo o quedarse con SAIJ.",
+      "passes": false
+    },
+    {
+      "id": "provincia-neuquen",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Neuquén: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Neuquén",
+      "source_url": "https://jurispenal.jusneuquen.gov.ar/",
+      "case_lookup_url": null,
+      "status": "por_relevar",
+      "other_urls": [
+        "http://juriscivil.jusneuquen.gov.ar/"
+      ],
+      "notes": "No figura en la página de consulta de causas; sale de la de sentencias.",
+      "passes": false
+    },
+    {
+      "id": "provincia-rio-negro",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Río Negro: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Río Negro",
+      "source_url": "https://www.jusrionegro.gov.ar/web/servicios/abogados/indexjurisp.php",
+      "case_lookup_url": "https://puma.jusrionegro.gov.ar/expjud/busqueda-publica",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-salta",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Salta: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Salta",
+      "source_url": "https://www.justiciasalta.gov.ar/es/jurisprudencia-inicio",
+      "case_lookup_url": "https://plataforma.justiciasalta.gov.ar/iol-ui/p/inicio",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-san-juan",
+      "category": "fuente",
+      "priority": 4,
+      "title": "San Juan: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "San Juan",
+      "source_url": "https://www.jussanjuan.gov.ar/jurisprudencia/",
+      "case_lookup_url": "https://mesavirtual.jussanjuan.gob.ar/login",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-san-luis",
+      "category": "fuente",
+      "priority": 4,
+      "title": "San Luis: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "San Luis",
+      "source_url": "https://jurisprudencia.justiciasanluis.gov.ar/",
+      "case_lookup_url": "https://publico.justiciasanluis.gov.ar/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-santa-cruz",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Santa Cruz: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Santa Cruz",
+      "source_url": "https://www.jussantacruz.gob.ar/index.php/consulta-de-jurisprudencia",
+      "case_lookup_url": "https://intranet.jussantacruz.gob.ar/consulta_publica/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-santa-fe",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Santa Fe: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Santa Fe",
+      "source_url": "https://bdj.justiciasantafe.gov.ar/",
+      "case_lookup_url": "https://sisfe.justiciasantafe.gov.ar/login-otros",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-santiago-del-estero",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Santiago del Estero: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Santiago del Estero",
+      "source_url": "http://fallos-sumarios.jussantiago.gov.ar/",
+      "case_lookup_url": "https://oficinavirtual.jussantiago.gov.ar/src/expedientes/anonimo.php?ver=123456&juris=C",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-tierra-del-fuego",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Tierra del Fuego: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Tierra del Fuego",
+      "source_url": "https://juris.justierradelfuego.gov.ar/",
+      "case_lookup_url": "https://kayen.justierradelfuego.gov.ar/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "provincia-tucuman",
+      "category": "fuente",
+      "priority": 4,
+      "title": "Tucumán: fuente directa del tribunal superior",
+      "description": "Revisar formato, acceso, robots.txt y volumen. Implementar solo si suma fallos que SAIJ no trae.",
+      "depends_on": [
+        "saij-provincias"
+      ],
+      "acceptance": [
+        "Queda decidido si se implementa o alcanza con SAIJ",
+        "Si se implementa, trae fallos nuevos sin repetir los de SAIJ"
+      ],
+      "jurisdiction": "Tucumán",
+      "source_url": "https://www.justucuman.gov.ar/jurisprudencia",
+      "case_lookup_url": "https://consultaexpedientes.justucuman.gov.ar/",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "consulta-causas",
+      "category": "investigacion",
+      "priority": 4,
+      "title": "Evaluar el seguimiento de causas por expediente",
+      "description": "Los portales de case_lookup_url muestran el avance de una causa puntual. No sirven para descubrir fallos nuevos, así que serían una función aparte.",
+      "depends_on": [],
+      "acceptance": [
+        "Queda escrito qué portales permiten consulta sin usuario",
+        "Fede decide si se construye"
+      ],
+      "source_url": "https://www.justicia.ar/herramientas/consulta-publica-de-causas",
+      "status": "por_relevar",
+      "passes": false
+    },
+    {
+      "id": "ui-consulta",
+      "category": "ui",
+      "priority": 2,
+      "title": "UI simple de consulta",
+      "description": "Página web de solo lectura sobre los fallos guardados. Usar Flask, que ya está en requirements.txt.",
+      "depends_on": [
+        "base-db",
+        "pba-scba-destacadas",
+        "pba-inferiores-destacadas",
+        "caba-tsj",
+        "saij-federal-nacional"
+      ],
+      "acceptance": [
+        "Busca por texto en título, resumen y fallo",
+        "Filtra por jurisdicción, tribunal y fecha",
+        "El detalle muestra el resumen y el link al original",
+        "Pagina los resultados"
+      ],
+      "passes": false
+    }
+  ]
+}

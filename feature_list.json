@@ -31,14 +31,12 @@
       "priority": 1,
       "title": "Identificar fallos por fuente e id externo",
       "description": "Hoy sentences.id es el id numérico de la CSJN y es la clave primaria, así que dos tribunales pueden chocar. Agregar source, external_id, court, jurisdiction y decision_date, con índice único en (source, external_id).",
-      "depends_on": [
-        "base-fuentes"
-      ],
+      "depends_on": [],
       "acceptance": [
         "Migración de Alembic que conserva las filas actuales como source=csjn",
         "Dos fuentes pueden guardar el mismo id externo"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "base-duplicados",

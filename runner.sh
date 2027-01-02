@@ -1,21 +1,17 @@
-#!/bin/zsh
-LOG_FILE="/Users/federico.launchpadlab/Documents/Proyectos/justicIA/justicIA/logs.txt"
-cd /Users/federico.launchpadlab/Documents/Proyectos/justicIA/justicIA/
-source bin/activate
-python_exec_path=$(which python)
-env_python_exec_path="/Users/federico.launchpadlab/Documents/Proyectos/justicIA/justicIA/bin/python"
+#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+LOG_FILE="logs.txt"
 
-if [ "$python_exec_path" = "$env_python_exec_path" ]; then
-  echo "Virtual environment is activated."
-  python3 -m pip install -r ./requirements.txt
-  python3 app.py
-  if [ $? -eq 0 ]; then
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - Script ejecutado correctamente" >> $LOG_FILE
-  else
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - Error ejecutando el script" >> $LOG_FILE
-  fi
-  deactivate
-else
-  echo "Virtual environment is not activated."
-  echo "$(date '+%Y-%m-%d %H:%M:%S') - Error: Virtual environment not activated" >> $LOG_FILE
+if [ ! -x .venv/bin/python ]; then
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - Error: falta el entorno virtual .venv" >> "$LOG_FILE"
+  exit 1
 fi
+
+.venv/bin/python app.py
+status=$?
+if [ $status -eq 0 ]; then
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - Script ejecutado correctamente" >> "$LOG_FILE"
+else
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - Error ejecutando el script" >> "$LOG_FILE"
+fi
+exit $status

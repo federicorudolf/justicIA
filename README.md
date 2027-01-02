@@ -2,7 +2,7 @@
 
 ## Enlaces importantes:
 + DEMO: https://share.zight.com/YEuznR0n
-+ Canal de Telegram: https://t.me/justicIA_arg
++ Canal de Telegram: https://t.me/justic_ia
 
 ## Hecho por Federico J. Rudolf - 2023
 

@@ -5,10 +5,13 @@ import os
 load_dotenv()
 
 TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
-CHAT_ID = '@justicIA_arg'
+CHAT_ID = os.getenv('TELEGRAM_CHAT_ID')
+
+if not TELEGRAM_TOKEN or not CHAT_ID:
+  raise RuntimeError('Faltan TELEGRAM_TOKEN o TELEGRAM_CHAT_ID en el .env')
 
 def send_telegram_message(message, url, id):
-  urlMessage = f"_Para viusualizar la sentencia {id} completa podes ir acá {url}_"
+  urlMessage = f"_Para visualizar la sentencia {id} completa podes ir acá {url}_"
   text = f"""
   {message}
 
@@ -21,8 +24,14 @@ def send_telegram_message(message, url, id):
     "text": text if url else message,
     "parse_mode": "Markdown"
   }
-  response = requests.post(url, json=payload)
-  return response.json()
+  try:
+    result = requests.post(url, json=payload).json()
+  except requests.RequestException as e:
+    # El mensaje original incluye la URL con el token
+    raise RuntimeError(f"No se pudo contactar a Telegram: {type(e).__name__}") from None
+  if not result.get('ok'):
+    raise RuntimeError(f"Telegram rechazó el mensaje: {result.get('description')}")
+  return result
 
 def format_text(text):
   escape_chars = r'\_*[]()~`>#+-=|{}.!'
